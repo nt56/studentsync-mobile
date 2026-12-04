@@ -41,7 +41,9 @@ export const GENDERS = [
   { label: "Other", value: "other" },
   { label: "Prefer not to say", value: "prefer_not_to_say" },
 ] as const;
-const genderField = z.enum(["male", "female", "other", "prefer_not_to_say"]);
+const genderField = z.enum(["male", "female", "other", "prefer_not_to_say"], {
+  error: "Choose a gender",
+});
 
 // ---------------------------------------------------------------- auth forms
 

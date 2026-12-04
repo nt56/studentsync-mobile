@@ -80,8 +80,10 @@ describe("profileSchema", () => {
     expect(result.success).toBe(false);
   });
 
-  it("requires a gender", () => {
-    expect(profileSchema.safeParse({ ...valid, gender: undefined }).success).toBe(false);
+  it("requires a gender, with a message a person can read", () => {
+    const result = profileSchema.safeParse({ ...valid, gender: undefined });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0].message).toBe("Choose a gender");
   });
 });
 
