@@ -1,13 +1,13 @@
-import { useAuthListener, useMe } from "@/hooks/use-auth";
+import { useAuthListener } from "@/hooks/use-auth";
+import { GATE_HOME, useGate, type Gate } from "@/hooks/use-gate";
 import { useThemeColors } from "@/lib/colors";
 import { initSentry } from "@/lib/sentry";
 import { AppThemeProvider } from "@/providers/theme-provider";
 import { store } from "@/store";
-import { useAppSelector } from "@/store/hooks";
 import * as Sentry from "@sentry/react-native";
-import { Stack, useRootNavigationState, useRouter, type Href } from "expo-router";
+import { Stack, useRootNavigationState, useRouter } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useReducedMotion } from "react-native-reanimated";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -20,9 +20,6 @@ export const unstable_settings = { initialRouteName: "(public)" };
 
 initSentry();
 void SplashScreen.preventAutoHideAsync();
-
-// Longest we keep the splash screen while the profile loads.
-const PROFILE_TIMEOUT_MS = 15_000;
 
 function RootLayout() {
   return (
@@ -39,38 +36,6 @@ function RootLayout() {
 }
 
 export default Sentry.wrap(RootLayout);
-
-type Gate = "loading" | "signedOut" | "problem" | "student" | "organizer" | "admin";
-
-function useGate(): Gate {
-  const { status, recovering } = useAppSelector((s) => s.auth);
-  const { data: me, isError, isLoading, isUninitialized } = useMe();
-  const [timedOut, setTimedOut] = useState(false);
-
-  const waiting = status === "signedIn" && !recovering && (isLoading || isUninitialized);
-  useEffect(() => {
-    if (!waiting) return;
-    const t = setTimeout(() => setTimedOut(true), PROFILE_TIMEOUT_MS);
-    return () => {
-      clearTimeout(t);
-      setTimedOut(false);
-    };
-  }, [waiting]);
-
-  if (status === "loading") return "loading";
-  if (status === "signedOut" || recovering) return "signedOut";
-  if (waiting) return timedOut ? "problem" : "loading";
-  if (isError || !me || me.deleted) return "problem";
-  return me.role;
-}
-
-const GATE_HOME: Record<Exclude<Gate, "loading">, Href> = {
-  signedOut: "/",
-  problem: "/account-problem",
-  student: "/home",
-  organizer: "/organize/dashboard",
-  admin: "/admin/dashboard",
-};
 
 /**
  * Stack.Protected hides the old groups when a guard flips, but the router does
@@ -128,6 +93,11 @@ function RootNavigator() {
         <Stack.Screen name="account-problem" />
       </Stack.Protected>
 
+      {/* Signed in through Google or GitHub, without phone, gender or birth date. */}
+      <Stack.Protected guard={gate === "incomplete"}>
+        <Stack.Screen name="complete-profile" />
+      </Stack.Protected>
+
       <Stack.Protected guard={gate === "student"}>
         <Stack.Screen name="(student)" />
       </Stack.Protected>
@@ -140,10 +110,17 @@ function RootNavigator() {
 
       <Stack.Protected guard={signedInRole}>
         <Stack.Screen
+          name="settings/profile"
+          options={{ ...header, title: "Edit profile" }}
+        />
+        <Stack.Screen
           name="settings/password"
           options={{ ...header, title: "Change password" }}
         />
       </Stack.Protected>
+
+      {/* GitHub's browser returns here; reachable in every state on purpose. */}
+      <Stack.Screen name="auth/callback" options={{ animation: "none" }} />
     </Stack>
   );
 }

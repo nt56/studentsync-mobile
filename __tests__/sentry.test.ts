@@ -1,5 +1,5 @@
 jest.mock("@sentry/react-native", () => ({ init: jest.fn() }));
-import { scrubBreadcrumb, scrubEvent } from "@/lib/sentry";
+import { scrubBreadcrumb, scrubEvent, scrubString } from "@/lib/sentry";
 
 it("removes request bodies, headers and emails from events", () => {
   const event = scrubEvent({
@@ -27,4 +27,12 @@ it("drops console breadcrumbs and scrubs urls", () => {
   })!;
   expect(c.data!.url).toBe("https://x.test/?token=[redacted]");
   expect(c.data!.body).toBeUndefined();
+});
+
+it("scrubs URL-encoded emails and drops extra data", () => {
+  expect(scrubString("https://x.test/auth/v1/otp?email=ada%40college.edu&x=1")).toBe(
+    "https://x.test/auth/v1/otp?email=[email]&x=1",
+  );
+  const event = scrubEvent({ type: undefined, extra: { email: "a@b.com" } } as never) as any;
+  expect(event.extra).toBeUndefined();
 });

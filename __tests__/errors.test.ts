@@ -1,4 +1,4 @@
-import { toAppError } from "@/lib/errors";
+import { attempt, toAppError } from "@/lib/errors";
 
 describe("toAppError", () => {
   it("maps auth error codes, not messages", () => {
@@ -41,4 +41,38 @@ describe("toAppError", () => {
 it("ignores free-text PostgREST hints", () => {
   const e = toAppError({ code: "PGRST201", hint: "Try changing 'colleges' to one of the following" });
   expect(e.code).toBe("PGRST201");
+});
+
+describe("database and auth codes added in plan 02", () => {
+  it("shows our own VALIDATION message, written for people in SQL", () => {
+    const e = toAppError({ code: "PT400", hint: "VALIDATION", message: "You must be at least 16 years old." });
+    expect(e).toMatchObject({ code: "VALIDATION", message: "You must be at least 16 years old." });
+  });
+
+  it("maps the code Supabase really returns for a wrong current password", () => {
+    expect(toAppError({ code: "current_password_invalid" }).message).toBe(
+      "Your current password is wrong.",
+    );
+  });
+
+  it("maps NOT_ALLOWED and NOT_AUTHENTICATED from hint", () => {
+    expect(toAppError({ code: "PT403", hint: "NOT_ALLOWED", message: "x" }).code).toBe("NOT_ALLOWED");
+    expect(toAppError({ code: "PT401", hint: "NOT_AUTHENTICATED", message: "x" }).code).toBe(
+      "NOT_AUTHENTICATED",
+    );
+  });
+});
+
+describe("attempt", () => {
+  it("passes results through", async () => {
+    await expect(attempt(async () => ({ data: 1 }))).resolves.toEqual({ data: 1 });
+  });
+
+  it("turns a thrown error into an AppError instead of a raw message", async () => {
+    const result = await attempt(async () => {
+      throw new Error("SQLCipher is not available");
+    });
+    expect(result).toEqual({ error: expect.objectContaining({ code: "UNKNOWN" }) });
+    expect(JSON.stringify(result)).not.toContain("SQLCipher");
+  });
 });

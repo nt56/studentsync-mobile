@@ -1,6 +1,6 @@
 # 02: Profile, avatar, Google and GitHub (Phase 1, part 2 of 2)
 
-Status: **draft** (December 4, 2026). Waiting for approval. Build only after [01-auth-and-shell](01-auth-and-shell.md) is done.
+Status: **built, pending sign-off** (approved and built December 4, 2026). Unchecked items below were not verified. Builds on [01-auth-and-shell](01-auth-and-shell.md).
 
 ## Goal
 
@@ -190,15 +190,41 @@ These are already listed in TECH_STACK.md:
 
 ## Progress
 
-- [ ] Plan approved; plan 01 done
-- [ ] Migration written; `db reset` clean; tests `070`, `080` pass; `db lint` and advisors clean
-- [ ] Seed updated (local and staging script); types regenerated
-- [ ] `update_my_profile` endpoint; edit and complete-profile screens; guard
-- [ ] Avatar prepare, upload, remove; picker rewritten
-- [ ] Google sign-in (local and staging)
-- [ ] GitHub sign-in (staging)
-- [ ] Dev client rebuilt; Android run of every flow, light and dark
-- [ ] Staging deploy green; docs, ROADMAP ("Phase 1 done") and AGENTS updated; Result written
+- [x] Plan approved; plan 01 reviewed (fixes listed in Handoff)
+- [x] Migration written; `db reset` clean; tests `070`, `080` pass; `db lint` and advisors clean
+- [x] Seed updated (local and staging script); types regenerated
+- [x] `update_my_profile` endpoint; edit and complete-profile screens; guard
+- [x] Avatar prepare, upload, remove; picker rewritten (Storage API checked by `auth:smoke`; not run on the device)
+- [ ] Google sign-in (local and staging): code written; needs Google Cloud client IDs
+- [ ] GitHub sign-in (staging): code written; needs the GitHub OAuth app
+- [x] Dev client rebuilt and installed on the emulator
+- [ ] Android run of every flow, light and dark (only the edit screen was seen, in dark theme)
+- [ ] Staging deploy green (push the branch); docs, ROADMAP and AGENTS updated (done); Result written after sign-off
+
+## Handoff
+
+**Done and checked:** migration `profile_and_avatars` (owner check on `avatar_path`, `update_my_profile`, public `avatars` bucket with insert/select/delete policies), 119 pgTAP tests, 116 Jest tests, `auth:smoke` 30 checks (now also RPC and Storage over HTTP), `db:lint` + advisors, `doctor`, `export:native`. App: shared profile form, `complete-profile`, `settings/profile`, `auth/callback`, avatar picker, social buttons on welcome, sign-in and sign-up step 1, "Edit profile" and avatar on the profile tab. On the emulator the edit screen loaded the seeded student in dark theme; the run stopped there because someone else was typing on the emulator.
+
+**Plan 01 review fixes made here** (an independent review of commit 90a57ec, then checked):
+- Supabase skips "require current password" for sessions from a typed code (every sign-up): proved by `auth:smoke`. `changePassword` now checks the current password with a throwaway memory-only client first. The real error code is `current_password_invalid` (it showed "Something went wrong").
+- A failed background refetch (offline, app refocused) sent a signed-in user to `account-problem`; a cached profile now wins.
+- While the profile loads after sign-in every guard was false ("not found"); the gate now keeps the last screens (`src/hooks/use-gate.ts`).
+- Reset by code: a failed password step spent the code. The recovery session is kept for a retry (same email only) and ended when the screen is left.
+- "Other devices were signed out" was claimed even when that call failed.
+- Sign-out could leave the session on disk if supabase-js failed to remove it; it is now wiped directly.
+- `queryFn`s that throw now become `AppError` (`attempt`), not raw messages.
+- College picker showed "No colleges found" on errors; secure-kv could loop forever on a broken file and failed forever if the Keystore threw; welcome now shows the "account no longer available" notice; account-problem shows progress and a server-vs-offline message; `verify` without an email redirects; app phone rule now equals the database's (`98765.43210` was accepted then dropped); Sentry scrubs URL-encoded emails and drops `extra`.
+
+**Decisions and why:**
+- `update_my_profile` also requires phone, gender and date of birth, so any save leaves a complete profile (the plan only made them required in the form).
+- The Google sign-in config plugin is NOT in `app.json`: without Firebase it only adds an iOS URL scheme and throws without `iosUrlScheme`. Android autolinks the module. Add it with iOS.
+- `avatar_path` regex disallows a leading dot (the plan's regex accepted `<id>/..`) and nested folders; the upload policy also requires exactly one folder.
+- VALIDATION errors show the server's message as a form error (it is written for people in SQL); per-field mapping from the server was not added because the form checks the same rules first.
+- Without `supabase/.env` the providers report enabled but fail; the Google button is hidden without `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID`.
+- Google/GitHub-only accounts don't see "Change password" (`Me.hasPassword` from `app_metadata.providers`).
+- `scripts/seed-staging.mjs` now overwrites phone, gender and date of birth of the three demo accounts on every run.
+
+**Next step:** run Verification 2–6 on the emulator (Metro: `npm run start:dev-client`, then `adb reverse tcp:54321 tcp:54321` and `tcp:8081`), do "You need to" 1–5 for Google and GitHub, push the branch for the staging deploy, then write `## Result` and mark both plans done.
 
 ## Verification
 

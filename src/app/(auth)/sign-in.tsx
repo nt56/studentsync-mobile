@@ -1,4 +1,5 @@
 import { AuthShell, FormError, FormNotice } from "@/components/auth/auth-shell";
+import { SocialButtons } from "@/components/auth/social-buttons";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import type { AppError } from "@/lib/errors";
@@ -90,6 +91,7 @@ export default function SignIn() {
         loading={isLoading}
         size="lg"
       />
+      <SocialButtons />
     </AuthShell>
   );
 }

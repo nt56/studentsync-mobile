@@ -40,13 +40,23 @@ select is_empty(
   'anon cannot execute the caller helpers'
 );
 
+-- Every RPC is listed here on purpose: a new public function stays closed
+-- until someone decides who may call it and adds it to this list.
 select is_empty(
   $$ select p.proname
      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
      where n.nspname = 'public'
-       and (has_function_privilege('anon', p.oid, 'execute')
-            or has_function_privilege('authenticated', p.oid, 'execute')) $$,
-  'no public function is executable by API roles yet (Phase 0 has none)'
+       and has_function_privilege('authenticated', p.oid, 'execute')
+       and p.proname not in ('update_my_profile') $$,
+  'authenticated can execute only the listed public functions'
+);
+
+select is_empty(
+  $$ select p.proname
+     from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname = 'public'
+       and has_function_privilege('anon', p.oid, 'execute') $$,
+  'anon cannot execute any public function'
 );
 
 select is_empty(

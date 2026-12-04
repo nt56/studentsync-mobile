@@ -198,7 +198,18 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
-      [_ in never]: never;
+      update_my_profile: {
+        Args: {
+          p_bio: string;
+          p_college_id: string;
+          p_date_of_birth: string;
+          p_first_name: string;
+          p_gender: Database["public"]["Enums"]["gender"];
+          p_last_name: string;
+          p_phone: string;
+        };
+        Returns: undefined;
+      };
     };
     Enums: {
       college_status: "pending" | "verified" | "rejected";

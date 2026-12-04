@@ -3,17 +3,35 @@ import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
 import type { AppError } from "@/lib/errors";
 import { resetPasswordSchema, type ResetPasswordForm } from "@/lib/validators";
-import { useResetPasswordMutation } from "@/store/api/auth-api";
+import { useResetPasswordMutation, useSignOutMutation } from "@/store/api/auth-api";
+import type { RootState } from "@/store";
+import { useAppDispatch } from "@/store/hooks";
+import { recoveryFinished } from "@/store/slices/auth-slice";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Link, useLocalSearchParams } from "expo-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
+import { useStore } from "react-redux";
 import { Text } from "react-native";
 
 export default function ResetPassword() {
   const { email = "", sent } = useLocalSearchParams<{ email?: string; sent?: string }>();
   const [reset, { isLoading }] = useResetPasswordMutation();
   const [formError, setFormError] = useState("");
+  const store = useStore<RootState>();
+  const dispatch = useAppDispatch();
+  const [endSession] = useSignOutMutation();
+
+  // A failed try keeps the recovery session so a retry needs no new code.
+  // Leaving the screen without a new password ends that session.
+  useEffect(
+    () => () => {
+      if (!store.getState().auth.recovering) return;
+      // Sign out first: clearing `recovering` first would flash the app's tabs.
+      void endSession().finally(() => dispatch(recoveryFinished()));
+    },
+    [store, dispatch, endSession],
+  );
 
   const { control, handleSubmit } = useForm<ResetPasswordForm>({
     resolver: zodResolver(resetPasswordSchema),

@@ -11,7 +11,7 @@ import { useForm } from "react-hook-form";
 export default function ChangePassword() {
   const [change, { isLoading }] = useChangePasswordMutation();
   const [formError, setFormError] = useState("");
-  const [done, setDone] = useState(false);
+  const [done, setDone] = useState("");
 
   const { control, handleSubmit, reset } = useForm<ChangePasswordForm>({
     resolver: zodResolver(changePasswordSchema),
@@ -20,24 +20,23 @@ export default function ChangePassword() {
 
   async function onSubmit({ currentPassword, newPassword }: ChangePasswordForm) {
     setFormError("");
-    setDone(false);
+    setDone("");
     try {
-      await change({ currentPassword, newPassword }).unwrap();
+      const { othersSignedOut } = await change({ currentPassword, newPassword }).unwrap();
       reset();
-      setDone(true);
-    } catch (err) {
-      const error = err as AppError;
-      setFormError(
-        error.code === "reauthentication_needed" || error.code === "current_password_mismatch"
-          ? "Your current password is wrong."
-          : error.message,
+      setDone(
+        othersSignedOut
+          ? "Password changed. Your other devices were signed out."
+          : "Password changed, but your other devices couldn't be signed out. Check your connection and sign out on them.",
       );
+    } catch (err) {
+      setFormError((err as AppError).message);
     }
   }
 
   return (
     <AuthShell title="Change password" subtitle="Your other devices will be signed out">
-      {done ? <FormNotice message="Password changed. Your other devices were signed out." /> : null}
+      {done ? <FormNotice message={done} /> : null}
       <FormField
         control={control}
         name="currentPassword"

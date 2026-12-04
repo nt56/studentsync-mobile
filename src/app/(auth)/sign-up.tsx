@@ -1,3 +1,4 @@
+import { SocialButtons } from "@/components/auth/social-buttons";
 import { CollegePicker } from "@/components/profile/college-picker";
 import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
@@ -286,6 +287,13 @@ export default function SignUp() {
               )}
             </View>
           </View>
+
+          {/* Google and GitHub skip these steps; complete-profile asks the rest. */}
+          {step === 1 ? (
+            <View className="mt-6">
+              <SocialButtons />
+            </View>
+          ) : null}
 
           <Animated.View
             entering={motion.up.delay(175)}

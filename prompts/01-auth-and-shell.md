@@ -1,6 +1,6 @@
 # 01: Email auth and app shell (Phase 1, part 1 of 2)
 
-Status: **built, pending sign-off** (approved and built December 4, 2026). Unchecked items below were not verified.
+Status: **built, pending sign-off** (approved and built December 4, 2026). Unchecked items below were not verified. Reviewed during plan 02; the bugs found are fixed there (see its Handoff).
 
 Part 2 is [02-profile-and-social](02-profile-and-social.md): profile edit, avatar, complete-profile, Google and GitHub. Build this plan first.
 

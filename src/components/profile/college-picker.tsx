@@ -26,7 +26,7 @@ export function CollegePicker({
   const [query, setQuery] = useState("");
   const search = useDebounced(query, 350);
 
-  const { data, isFetching } = useSearchCollegesQuery(
+  const { data, isFetching, isError, error: loadError, refetch } = useSearchCollegesQuery(
     { search: search || undefined },
     { skip: !open },
   );
@@ -92,6 +92,15 @@ export function CollegePicker({
 
           {isFetching ? (
             <ActivityIndicator className="py-3" color={colors.primary} />
+          ) : isError ? (
+            <View className="items-center gap-1 py-3">
+              <Text className="text-center text-sm text-destructive">
+                {loadError?.message ?? "Couldn't load colleges."}
+              </Text>
+              <Pressable accessibilityRole="button" onPress={() => void refetch()}>
+                <Text className="text-sm font-semibold text-primary">Try again</Text>
+              </Pressable>
+            </View>
           ) : !data?.items.length ? (
             <Text className="py-3 text-center text-sm text-muted-foreground">
               No colleges found

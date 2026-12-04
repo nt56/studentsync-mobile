@@ -5,6 +5,7 @@ import { Card, CardTitle } from "@/components/ui/card";
 import { OptionGroup } from "@/components/ui/option-group";
 import { ErrorState, Spinner } from "@/components/ui/states";
 import { useMe, useSignOut } from "@/hooks/use-auth";
+import { avatarUrl } from "@/lib/avatar";
 import { useAppearance } from "@/providers/theme-provider";
 import type { UserRole } from "@/store/api/profile-api";
 import { useRouter } from "expo-router";
@@ -19,12 +20,13 @@ const ROLE_LABEL: Record<UserRole, string> = {
 /** The profile tab, shared by all three roles. */
 export function ProfileSummary() {
   const router = useRouter();
-  const { data: me, isLoading, isError, refetch } = useMe();
+  const { data: me, isLoading, refetch } = useMe();
   const { signOut, isSigningOut } = useSignOut();
   const { appearance, setAppearance } = useAppearance();
 
   if (isLoading) return <Spinner />;
-  if (isError || !me) return <ErrorState onRetry={refetch} />;
+  // A cached profile stays on screen if a background refresh fails.
+  if (!me) return <ErrorState onRetry={refetch} />;
 
   const name = `${me.firstName} ${me.lastName}`.trim();
 
@@ -41,7 +43,7 @@ export function ProfileSummary() {
       contentContainerClassName="gap-4 p-4"
     >
       <Card className="items-center gap-3 p-6">
-        <Avatar name={name} size={88} />
+        <Avatar uri={avatarUrl(me.avatarPath)} name={name} size={88} />
         <View className="items-center gap-1">
           <Text className="text-xl font-bold text-foreground">{name}</Text>
           {me.email ? (
@@ -68,11 +70,20 @@ export function ProfileSummary() {
       <Card className="gap-3 p-4">
         <CardTitle>Account</CardTitle>
         <Button
-          label="Change password"
-          icon="lock-outline"
+          label="Edit profile"
+          icon="account-edit-outline"
           variant="outline"
-          onPress={() => router.push("/settings/password")}
+          onPress={() => router.push("/settings/profile")}
         />
+        {/* Google- or GitHub-only accounts have no password to change. */}
+        {me.hasPassword ? (
+          <Button
+            label="Change password"
+            icon="lock-outline"
+            variant="outline"
+            onPress={() => router.push("/settings/password")}
+          />
+        ) : null}
         <Button
           label="Sign out"
           icon="logout"

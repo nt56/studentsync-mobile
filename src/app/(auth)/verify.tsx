@@ -8,7 +8,7 @@ import {
   useVerifySignUpMutation,
 } from "@/store/api/auth-api";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 
@@ -56,6 +56,9 @@ export default function Verify() {
       setFormError((err as AppError).message);
     }
   }
+
+  // Opened without an email (an old link): nothing to confirm.
+  if (!email) return <Redirect href="/sign-in" />;
 
   return (
     <AuthShell

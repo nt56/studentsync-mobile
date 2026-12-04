@@ -22,9 +22,21 @@ const MESSAGES: Record<string, string> = {
   user_banned: "This account is no longer available.",
   reauthentication_needed: "Enter your current password to continue.",
   current_password_mismatch: "Your current password is wrong.",
+  // What Supabase Auth actually returns for a wrong current_password.
+  current_password_invalid: "Your current password is wrong.",
   session_expired: "Your session expired. Sign in again.",
   session_not_found: "Your session expired. Sign in again.",
   refresh_token_already_used: "Your session expired. Sign in again.",
+  // Stable codes raised by our SQL functions (private.raise_error).
+  NOT_AUTHENTICATED: "Your session expired. Sign in again.",
+  NOT_ALLOWED: "This account can no longer be changed.",
+  VALIDATION: "Some details aren't valid. Check them and try again.",
+  GOOGLE_UNAVAILABLE: "Google sign-in isn't available on this phone. Try another way.",
+  // Supabase Auth codes for an OAuth sign-in it couldn't finish.
+  bad_oauth_callback: "Sign-in didn't finish. Try again.",
+  bad_oauth_state: "Sign-in didn't finish. Try again.",
+  flow_state_expired: "Sign-in took too long. Try again.",
+  flow_state_not_found: "Sign-in didn't finish. Try again.",
   NETWORK: "No internet connection.",
   UNKNOWN: "Something went wrong. Try again.",
 };
@@ -59,6 +71,10 @@ export function toAppError(err: unknown): AppError {
   // identifier counts as one of our stable codes.
   const code = e.hint && /^[A-Za-z0-9_]+$/.test(e.hint) ? e.hint : e.code;
   if (code) {
+    // VALIDATION messages are written for people in our own SQL, and they say
+    // which rule failed, so they are shown as they are. Code still decides.
+    if (code === "VALIDATION" && e.hint === code && e.message)
+      return { ...make(code), message: e.message };
     if (MESSAGES[code]) return make(code);
     if (/^[0-9A-Z]{5}$/.test(code)) return make(code === "42501" ? "FORBIDDEN" : "UNKNOWN", code);
     // A new, unmapped code: keep it so callers can still branch on it.
@@ -83,4 +99,20 @@ function make(code: string, _raw?: string): AppError {
 /** Wraps a thrown or returned error for an RTK Query `queryFn`. */
 export function toApiResult(err: unknown) {
   return { error: toAppError(err) };
+}
+
+type ApiResult<T> = { data: T } | { error: AppError };
+
+/**
+ * Runs a `queryFn` body and turns anything it throws into an AppError.
+ * supabase-js returns most errors, but rethrows some (for example a storage
+ * failure while saving the session); without this RTK Query would hand the
+ * screen a raw SerializedError with no `code`.
+ */
+export async function attempt<T>(fn: () => Promise<ApiResult<T>>): Promise<ApiResult<T>> {
+  try {
+    return await fn();
+  } catch (err) {
+    return toApiResult(err);
+  }
 }

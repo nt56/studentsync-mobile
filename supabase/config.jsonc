@@ -397,6 +397,26 @@
         "skip_nonce_check": false,
         // If enabled, it will allow the user to successfully authenticate when the provider does not return an email address.
         "email_optional": false
+      },
+      // Native Google sign-in (plan 02). client_id is "<web id>,<android id>":
+      // the WEB client ID must come first. The app's Google library can't send
+      // a nonce, so the nonce check is skipped. Values live in supabase/.env
+      // (gitignored); see docs/OPERATIONS.md.
+      "google": {
+        "enabled": true,
+        "client_id": "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)",
+        "secret": "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)",
+        "skip_nonce_check": true,
+        "email_optional": false
+      },
+      // GitHub through the in-app browser (plan 02). A GitHub OAuth app allows
+      // one callback URL, which points at staging, so this is set up but not
+      // used locally.
+      "github": {
+        "enabled": true,
+        "client_id": "env(SUPABASE_AUTH_EXTERNAL_GITHUB_CLIENT_ID)",
+        "secret": "env(SUPABASE_AUTH_EXTERNAL_GITHUB_SECRET)",
+        "email_optional": false
       }
     },
 

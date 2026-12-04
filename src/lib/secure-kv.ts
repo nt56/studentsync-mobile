@@ -14,8 +14,20 @@ const KEY_NAME = "studentsync.auth-db-key";
  * Whoever holds the refresh token is the user until sign-out, so a copy of the
  * app's files (a backup, a rooted phone) must not be enough to read it.
  */
-async function open(): Promise<SQLite.SQLiteDatabase> {
-  let key = await SecureStore.getItemAsync(KEY_NAME);
+async function readKey(): Promise<string | null> {
+  try {
+    return await SecureStore.getItemAsync(KEY_NAME);
+  } catch {
+    // The Keystore entry can't be read (for example after the phone's lock
+    // screen was removed). The old file is unreadable without it, so treat it
+    // like a missing key: start clean and signed out instead of failing forever.
+    await SecureStore.deleteItemAsync(KEY_NAME).catch(() => {});
+    return null;
+  }
+}
+
+async function open(rebuilt = false): Promise<SQLite.SQLiteDatabase> {
+  let key = await readKey();
   if (!key) {
     // No key: either a first launch, or the database came from a backup restored
     // onto another phone (the Keystore key never leaves the device). Either way
@@ -42,11 +54,13 @@ async function open(): Promise<SQLite.SQLiteDatabase> {
     await db.execAsync(
       "CREATE TABLE IF NOT EXISTS kv (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
     );
-  } catch {
-    // Wrong key or damaged file: the old session is gone either way.
+  } catch (err) {
+    // Wrong key or damaged file: the old session is gone either way. Rebuild
+    // once; if a fresh file fails too (disk full, read-only), give up.
     await db.closeAsync();
+    if (rebuilt) throw err;
     await SQLite.deleteDatabaseAsync(DB_NAME);
-    return open();
+    return open(true);
   }
   return db;
 }
@@ -79,6 +93,15 @@ export const secureKv = {
     await db.runAsync("DELETE FROM kv WHERE key = ?", key);
   },
 };
+
+/**
+ * Forgets everything stored, i.e. the session. The last resort of sign-out
+ * when supabase-js could not remove the session itself.
+ */
+export async function clearSecureKv(): Promise<void> {
+  const db = await getDb();
+  await db.runAsync("DELETE FROM kv");
+}
 
 /** Test helper: forget the open database. */
 export function resetSecureKvForTests() {

@@ -22,6 +22,25 @@ export const supabase = createClient<Database>(
   },
 );
 
+/**
+ * A short-lived client that keeps its session in memory only. Used to check a
+ * password without replacing the signed-in session (see changePassword).
+ */
+export function createThrowawayClient() {
+  return createClient<Database>(
+    process.env.EXPO_PUBLIC_SUPABASE_URL!,
+    process.env.EXPO_PUBLIC_SUPABASE_KEY!,
+    {
+      auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+        detectSessionInUrl: false,
+        storageKey: "studentsync-throwaway",
+      },
+    },
+  );
+}
+
 // The old client kept its session unencrypted in AsyncStorage. Delete it
 // (not copy it): people sign in again once.
 void AsyncStorage.getAllKeys()

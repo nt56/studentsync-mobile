@@ -5,9 +5,16 @@ function phoneDigits(value: string): number {
   return value.replace(/\D/g, "").length;
 }
 
-function isValidPhone(value: string): boolean {
-  const n = phoneDigits(value);
-  return n >= 10 && n <= 15;
+/**
+ * The same rule as the database (profile_private_phone_format): digits,
+ * spaces, dashes and brackets with an optional leading +, 10 to 15 digits,
+ * at most 20 characters. Anything looser is silently dropped by the sign-up
+ * trigger or refused on save.
+ */
+export function isValidPhone(value: string): boolean {
+  const v = value.trim();
+  const n = phoneDigits(v);
+  return /^\+?[0-9 ()-]+$/.test(v) && n >= 10 && n <= 15 && v.length <= 20;
 }
 
 /** Same rule as the database auth settings: min 8, lower, upper, digit. */
@@ -60,7 +67,6 @@ export const signUpSchema = z
     password: passwordField,
     confirmPassword: z.string().min(1, "Confirm your password"),
     gender: genderField,
-    // Register accepts a plain YYYY-MM-DD. (PATCH /profile does not — see below.)
     dateOfBirth: z
       .string()
       .min(1, "Date of birth is required")
@@ -119,30 +125,31 @@ export type ChangePasswordForm = z.infer<typeof changePasswordSchema>;
 
 // ------------------------------------------------------------- profile form
 
-/** Every field is optional server-side; "" on collegeId unsets it. */
-export const editProfileSchema = z.object({
-  firstName: z
+const nameField = z
+  .string()
+  .trim()
+  .min(2, "At least 2 characters")
+  .max(50, "At most 50 characters");
+
+/**
+ * Edit profile and complete-profile. Gender, date of birth and phone are
+ * required: they make a profile complete (src/lib/profile.ts), and
+ * update_my_profile refuses a save without them. "" on collegeId means none.
+ */
+export const profileSchema = z.object({
+  firstName: nameField,
+  lastName: nameField,
+  gender: genderField,
+  dateOfBirth: z
     .string()
-    .trim()
-    .min(2, "At least 2 characters")
-    .max(50, "At most 50 characters"),
-  lastName: z
-    .string()
-    .trim()
-    .min(2, "At least 2 characters")
-    .max(50, "At most 50 characters"),
+    .min(1, "Date of birth is required")
+    .refine(isAtLeast16, "You must be at least 16 years old"),
   phone: z
     .string()
     .trim()
-    .refine((v) => v === "" || isValidPhone(v), "Enter 10-15 digits"),
-  bio: z.string().max(LIMITS.BIO, `At most ${LIMITS.BIO} characters`),
-  gender: genderField.optional(),
-  dateOfBirth: z
-    .string()
-    .refine(
-      (v) => v === "" || isAtLeast16(v),
-      "You must be at least 16 years old",
-    ),
+    .min(1, "Phone number is required")
+    .refine(isValidPhone, "Enter 10-15 digits"),
+  bio: z.string().trim().max(LIMITS.BIO, `At most ${LIMITS.BIO} characters`),
   collegeId: z.string(),
 });
-export type EditProfileForm = z.infer<typeof editProfileSchema>;
+export type ProfileForm = z.infer<typeof profileSchema>;

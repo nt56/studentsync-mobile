@@ -42,9 +42,9 @@ const colleges = [
 ];
 
 const accounts = [
-  { email: "student@studentsync.test", first_name: "Sam", last_name: "Student", college_id: colleges[0].id, role: "student" },
-  { email: "organizer@studentsync.test", first_name: "Olivia", last_name: "Organizer", college_id: colleges[0].id, role: "organizer" },
-  { email: "admin@studentsync.test", first_name: "Ada", last_name: "Admin", college_id: null, role: "admin" },
+  { email: "student@studentsync.test", first_name: "Sam", last_name: "Student", college_id: colleges[0].id, role: "student", phone: "+91 90000 00001", gender: "male", date_of_birth: "2004-05-14" },
+  { email: "organizer@studentsync.test", first_name: "Olivia", last_name: "Organizer", college_id: colleges[0].id, role: "organizer", phone: "+91 90000 00002", gender: "female", date_of_birth: "1998-09-02" },
+  { email: "admin@studentsync.test", first_name: "Ada", last_name: "Admin", college_id: null, role: "admin", phone: "+91 90000 00003", gender: "prefer_not_to_say", date_of_birth: "1990-01-20" },
 ];
 
 // The secret key acts as service_role: it bypasses RLS. Never ship it in the app.
@@ -85,6 +85,14 @@ for (const account of accounts) {
   // The sign-up trigger always makes students; promote the others.
   const { error: roleError } = await supabase.from("profiles").update({ role: account.role }).eq("id", id);
   if (roleError) fail(`Setting the ${account.role} role failed: ${roleError.message}`);
+
+  // A complete profile (phone, gender, date of birth) keeps the account off the
+  // complete-profile screen. Also fills in accounts created before plan 02.
+  const { error: privateError } = await supabase
+    .from("profile_private")
+    .update({ phone: account.phone, gender: account.gender, date_of_birth: account.date_of_birth })
+    .eq("profile_id", id);
+  if (privateError) fail(`Completing the ${account.role} profile failed: ${privateError.message}`);
 }
 
 console.log("Staging seed finished. No credentials were printed.");

@@ -2,9 +2,14 @@ import * as Sentry from "@sentry/react-native";
 
 const SENSITIVE_URL = /([?&](token|code|access_token|refresh_token)=)[^&#]*/gi;
 const EMAIL = /[^\s@"']+@[^\s@"']+\.[^\s@"']+/g;
+// The same address inside a URL: a%40b.com
+const ENCODED_EMAIL = /[^\s%"'&=?/]+%40[^\s%"'&]+\.[^\s%"'&]+/gi;
 
-function scrubString(value: string): string {
-  return value.replace(EMAIL, "[email]").replace(SENSITIVE_URL, "$1[redacted]");
+export function scrubString(value: string): string {
+  return value
+    .replace(EMAIL, "[email]")
+    .replace(ENCODED_EMAIL, "[email]")
+    .replace(SENSITIVE_URL, "$1[redacted]");
 }
 
 /** Removes emails, auth headers, request bodies and code/token URL parameters. */
@@ -21,6 +26,8 @@ export function scrubEvent<T extends Sentry.ErrorEvent>(event: T): T {
     if (ex.value) ex.value = scrubString(ex.value);
   }
   if (event.message) event.message = scrubString(event.message);
+  // Free-form data attached by libraries can carry anything; drop it.
+  delete event.extra;
   return event;
 }
 
