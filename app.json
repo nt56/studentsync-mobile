@@ -46,6 +46,12 @@
     "plugins": [
       "expo-router",
       "expo-secure-store",
+      [
+        "expo-sqlite",
+        {
+          "useSQLCipher": true
+        }
+      ],
       "expo-web-browser",
       [
         "expo-splash-screen",
@@ -77,7 +83,8 @@
         {
           "color": "#2563eb"
         }
-      ]
+      ],
+      ["@sentry/react-native", { "disableAutoUpload": true }]
     ],
     "experiments": {
       "typedRoutes": true,

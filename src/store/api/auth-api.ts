@@ -1,118 +1,142 @@
-import { ENDPOINTS } from "@/constants/api";
-import { http } from "@/lib/axios";
-import { toApiError } from "@/lib/base-query";
-import { session } from "@/lib/session";
-import type {
-  ChangePasswordInput,
-  SignInInput,
-  SignUpInput,
-  SignUpResult,
-  UpdateProfileInput,
-} from "@/types/auth";
-import type { ApiResponse } from "@/types/common";
-import type { MeResponse } from "@/types/user";
+import { toApiResult } from "@/lib/errors";
+import { supabase } from "@/lib/supabase";
+import type { SignUpForm } from "@/lib/validators";
+import { recoveryFinished, recoveryStarted } from "../slices/auth-slice";
 import { baseApi } from "./base-api";
 
-interface LoginResult {
-  user: unknown;
-  session: unknown;
-}
+type Ok = { data: null };
+const ok: Ok = { data: null };
 
 export const authApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
-    getMe: build.query<MeResponse, void>({
-      query: () => ({ url: ENDPOINTS.ME }),
-      providesTags: ["Me"],
+    signIn: build.mutation<null, { email: string; password: string }>({
+      async queryFn({ email, password }) {
+        const { error } = await supabase.auth.signInWithPassword({
+          email: email.trim(),
+          password,
+        });
+        return error ? toApiResult(error) : ok;
+      },
+      invalidatesTags: ["Me"],
     }),
 
-    login: build.mutation<LoginResult, SignInInput>({
-      async queryFn(input) {
+    /** Sign-up metadata is read by the Phase 0 trigger that creates the profile. */
+    signUp: build.mutation<null, SignUpForm>({
+      async queryFn(form) {
+        const { error } = await supabase.auth.signUp({
+          email: form.email.trim(),
+          password: form.password,
+          options: {
+            data: {
+              first_name: form.firstName.trim(),
+              last_name: form.lastName.trim(),
+              gender: form.gender,
+              date_of_birth: form.dateOfBirth,
+              phone: form.phone.trim(),
+              ...(form.collegeId ? { college_id: form.collegeId } : {}),
+            },
+          },
+        });
+        // An existing email returns no error (and no leak): the app goes to the
+        // code screen either way.
+        return error ? toApiResult(error) : ok;
+      },
+    }),
+
+    verifySignUp: build.mutation<null, { email: string; code: string }>({
+      async queryFn({ email, code }) {
+        const { error } = await supabase.auth.verifyOtp({
+          email: email.trim(),
+          token: code,
+          type: "email",
+        });
+        return error ? toApiResult(error) : ok;
+      },
+      invalidatesTags: ["Me"],
+    }),
+
+    resendSignUpCode: build.mutation<null, { email: string }>({
+      async queryFn({ email }) {
+        const { error } = await supabase.auth.resend({
+          type: "signup",
+          email: email.trim(),
+        });
+        return error ? toApiResult(error) : ok;
+      },
+    }),
+
+    requestPasswordReset: build.mutation<null, { email: string }>({
+      async queryFn({ email }) {
+        const { error } = await supabase.auth.resetPasswordForEmail(email.trim());
+        return error ? toApiResult(error) : ok;
+      },
+    }),
+
+    /** Verify the code (a recovery session), set the password, end other devices. */
+    resetPassword: build.mutation<
+      null,
+      { email: string; code: string; newPassword: string }
+    >({
+      async queryFn({ email, code, newPassword }, api) {
+        // Verifying the code signs the person in. Hold the router on the reset
+        // screen (`recovering`) until the new password is set.
+        api.dispatch(recoveryStarted());
         try {
-          const res = await http.post<ApiResponse<LoginResult>>(
-            ENDPOINTS.LOGIN,
-            input,
-          );
-          if (!(await session.get())) {
-            return {
-              error: {
-                status: 0,
-                message:
-                  "Signed in, but the session cookie could not be read from the response. " +
-                  "Check that you're on a development build and the API is reachable over HTTPS.",
-                fieldErrors: null,
-              },
-            };
+          const verified = await supabase.auth.verifyOtp({
+            email: email.trim(),
+            token: code,
+            type: "recovery",
+          });
+          if (verified.error) return toApiResult(verified.error);
+          const updated = await supabase.auth.updateUser({
+            password: newPassword,
+          });
+          if (updated.error) {
+            // The code is spent; don't leave a half-finished session behind.
+            await supabase.auth.signOut({ scope: "local" });
+            return toApiResult(updated.error);
           }
-          return { data: res.data.data };
-        } catch (err) {
-          return { error: toApiError(err) };
+          await supabase.auth.signOut({ scope: "others" });
+          return ok;
+        } finally {
+          api.dispatch(recoveryFinished());
         }
       },
       invalidatesTags: ["Me"],
     }),
 
-    register: build.mutation<SignUpResult, SignUpInput>({
-      query: (input) => ({
-        url: ENDPOINTS.REGISTER,
-        method: "POST",
-        data: input,
-      }),
+    changePassword: build.mutation<
+      null,
+      { currentPassword: string; newPassword: string }
+    >({
+      async queryFn({ currentPassword, newPassword }) {
+        const { error } = await supabase.auth.updateUser({
+          password: newPassword,
+          current_password: currentPassword,
+        });
+        if (error) return toApiResult(error);
+        await supabase.auth.signOut({ scope: "others" });
+        return ok;
+      },
     }),
 
-    logout: build.mutation<{ success: boolean; message: string }, void>({
-      query: () => ({ url: ENDPOINTS.SIGN_OUT, method: "POST", raw: true }),
-    }),
-
-    requestPasswordReset: build.mutation<unknown, { email: string }>({
-      query: ({ email }) => ({
-        url: ENDPOINTS.REQUEST_PASSWORD_RESET,
-        method: "POST",
-        data: { email, redirectTo: "/reset-password" },
-        raw: true,
-      }),
-    }),
-
-    /** Same catch-all caveats as requestPasswordReset. */
-    resendVerification: build.mutation<unknown, { email: string }>({
-      query: ({ email }) => ({
-        url: ENDPOINTS.SEND_VERIFICATION_EMAIL,
-        method: "POST",
-        data: { email, callbackURL: "/" },
-        raw: true,
-      }),
-    }),
-
-    updateProfile: build.mutation<unknown, UpdateProfileInput>({
-      query: (input) => ({
-        url: ENDPOINTS.PROFILE,
-        method: "PATCH",
-        data: {
-          ...input,
-          ...(input.dateOfBirth
-            ? { dateOfBirth: new Date(input.dateOfBirth).toISOString() }
-            : {}),
-        },
-      }),
-      invalidatesTags: ["Me"],
-    }),
-
-    changePassword: build.mutation<null, ChangePasswordInput>({
-      query: (input) => ({
-        url: ENDPOINTS.PROFILE,
-        method: "POST",
-        data: input,
-      }),
+    /** Local scope: ends this phone only, and works offline. */
+    signOut: build.mutation<null, void>({
+      async queryFn() {
+        const { error } = await supabase.auth.signOut({ scope: "local" });
+        return error ? toApiResult(error) : ok;
+      },
     }),
   }),
 });
 
 export const {
-  useGetMeQuery,
-  useLoginMutation,
-  useRegisterMutation,
-  useLogoutMutation,
+  useSignInMutation,
+  useSignUpMutation,
+  useVerifySignUpMutation,
+  useResendSignUpCodeMutation,
   useRequestPasswordResetMutation,
-  useResendVerificationMutation,
-  useUpdateProfileMutation,
+  useResetPasswordMutation,
   useChangePasswordMutation,
+  useSignOutMutation,
 } = authApi;

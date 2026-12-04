@@ -1,34 +1,56 @@
-import { createSlice } from "@reduxjs/toolkit";
+import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 
-export type AuthStatus =
-  "idle" | "checking" | "authenticated" | "unauthenticated";
+export type AuthStatus = "loading" | "signedOut" | "signedIn";
 
-interface AuthState {
+export interface AuthState {
   status: AuthStatus;
+  userId: string | null;
+  /** A recovery session exists but the new password isn't set yet. */
+  recovering: boolean;
+  /** One-line message shown on the sign-in screen, e.g. "account removed". */
+  notice: string | null;
 }
 
-const initialState: AuthState = { status: "idle" };
+export const initialAuthState: AuthState = {
+  status: "loading",
+  userId: null,
+  recovering: false,
+  notice: null,
+};
 
 const authSlice = createSlice({
   name: "auth",
-  initialState,
+  initialState: initialAuthState,
   reducers: {
-    /** A stored cookie was found on launch, or a fresh login just saved one. */
-    sessionFound(state) {
-      state.status = "checking";
+    signedIn(state, action: PayloadAction<string>) {
+      state.status = "signedIn";
+      state.userId = action.payload;
     },
-    /** GET /api/users/me succeeded — the cookie is valid. */
-    sessionVerified(state) {
-      state.status = "authenticated";
+    // Everything resets except a pending notice.
+    signedOut(state) {
+      return {
+        ...initialAuthState,
+        status: "signedOut" as const,
+        notice: state.notice,
+      };
     },
-    /** No cookie, the cookie was rejected (401), or the user signed out. */
-    sessionCleared(state) {
-      state.status = "unauthenticated";
+    noticeSet(state, action: PayloadAction<string | null>) {
+      state.notice = action.payload;
+    },
+    recoveryStarted(state) {
+      state.recovering = true;
+    },
+    recoveryFinished(state) {
+      state.recovering = false;
     },
   },
 });
 
-export const { sessionFound, sessionVerified, sessionCleared } =
-  authSlice.actions;
-
+export const {
+  signedIn,
+  signedOut,
+  noticeSet,
+  recoveryStarted,
+  recoveryFinished,
+} = authSlice.actions;
 export default authSlice.reducer;

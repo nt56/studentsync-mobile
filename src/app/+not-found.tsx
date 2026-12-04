@@ -1,16 +1,36 @@
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/states";
+import { useMe } from "@/hooks/use-auth";
 import { useAppSelector } from "@/store/hooks";
-import { Redirect } from "expo-router";
+import { useRouter, type Href } from "expo-router";
+import { View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 
-/**
- * The launch URL is `studentsync:///` and "/" only exists for students
- * ((tabs)/index). For signed-out or non-student users that route is behind a
- * guard, so it is unmatched. Send them to their own entry screen instead of
- * showing the default "Unmatched Route" page.
- */
+/** Unknown or guarded route (a deep link into a screen this role can't open). */
 export default function NotFound() {
+  const router = useRouter();
   const status = useAppSelector((s) => s.auth.status);
+  const { data: me } = useMe();
 
-  if (status === "unauthenticated") return <Redirect href="/sign-in" />;
-  if (status === "authenticated") return <Redirect href="/account-status" />;
-  return null;
+  const home: Href =
+    status !== "signedIn"
+      ? "/"
+      : me?.role === "organizer"
+        ? "/organize/dashboard"
+        : me?.role === "admin"
+          ? "/admin/dashboard"
+          : "/home";
+
+  return (
+    <SafeAreaView className="flex-1 bg-background">
+      <EmptyState
+        icon="map-marker-question-outline"
+        title="Page not found"
+        subtitle="That link doesn't lead anywhere you can open."
+      />
+      <View className="px-6 pb-6">
+        <Button label="Go home" onPress={() => router.replace(home)} />
+      </View>
+    </SafeAreaView>
+  );
 }

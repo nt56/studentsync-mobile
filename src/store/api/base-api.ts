@@ -1,21 +1,13 @@
-import { axiosBaseQuery } from "@/lib/base-query";
-import { createApi } from "@reduxjs/toolkit/query/react";
+import { createApi, fakeBaseQuery } from "@reduxjs/toolkit/query/react";
+import type { AppError } from "@/lib/errors";
 
+// No HTTP layer of our own: every endpoint is a `queryFn` that calls supabase-js
+// and returns `{ data }` or `{ error: AppError }`.
 export const baseApi = createApi({
   reducerPath: "api",
-  baseQuery: axiosBaseQuery,
+  baseQuery: fakeBaseQuery<AppError>(),
   refetchOnFocus: true,
   refetchOnReconnect: true,
-  tagTypes: [
-    "Me",
-    "Event",
-    "Registration",
-    "Review",
-    "Notification",
-    "Bookmark",
-    "College",
-    "Analytics",
-    "Preferences",
-  ],
+  tagTypes: ["Me", "College"],
   endpoints: () => ({}),
 });

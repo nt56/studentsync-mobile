@@ -46,11 +46,6 @@ it.each([
   expect(() =>
     validateEnvironment({ ...valid, EXPO_PUBLIC_SUPABASE_URL: url }),
   ).toThrow("EXPO_PUBLIC_SUPABASE_URL");
-  if (url) {
-    expect(() =>
-      validateEnvironment({ ...valid, EXPO_PUBLIC_API_URL: url }),
-    ).toThrow("EXPO_PUBLIC_API_URL");
-  }
 });
 
 it.each([undefined, "", "sb_secret_private-value", "eyJprivate-value"])(
@@ -109,4 +104,27 @@ it("refuses the local stack in a production build", () => {
       EXPO_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54321",
     }),
   ).toThrow("HTTPS");
+});
+
+it("rejects the removed web-backend URL", () => {
+  expect(() =>
+    validateEnvironment({ ...valid, EXPO_PUBLIC_API_URL: "https://example.com" }),
+  ).toThrow("EXPO_PUBLIC_API_URL");
+});
+
+it("accepts optional Sentry and Google variables", () => {
+  expect(() =>
+    validateEnvironment({
+      ...valid,
+      EXPO_PUBLIC_SENTRY_DSN: "https://key@o1.ingest.sentry.io/2",
+      EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: "web.apps.googleusercontent.com",
+      EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID: "ios.apps.googleusercontent.com",
+    }),
+  ).not.toThrow();
+});
+
+it("requires an https Sentry DSN", () => {
+  expect(() =>
+    validateEnvironment({ ...valid, EXPO_PUBLIC_SENTRY_DSN: "http://x@y/1" }),
+  ).toThrow("EXPO_PUBLIC_SENTRY_DSN");
 });

@@ -1,29 +1,26 @@
+import { AuthShell, FormError, FormNotice } from "@/components/auth/auth-shell";
 import { Button } from "@/components/ui/button";
 import { FormField } from "@/components/ui/form-field";
-import { useSessionEstablished } from "@/hooks/use-auth";
-import { apiErrorMessage } from "@/lib/base-query";
+import type { AppError } from "@/lib/errors";
 import { signInSchema, type SignInForm } from "@/lib/validators";
-import { useLoginMutation } from "@/store/api/auth-api";
-import type { ApiError } from "@/types/common";
+import {
+  useResendSignUpCodeMutation,
+  useSignInMutation,
+} from "@/store/api/auth-api";
+import { useAppDispatch, useAppSelector } from "@/store/hooks";
+import { noticeSet } from "@/store/slices/auth-slice";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Link, useRouter } from "expo-router";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import {
-  Image,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  Text,
-  View,
-} from "react-native";
-import Animated from "react-native-reanimated";
-import { motion } from "@/lib/motion";
+import { Text } from "react-native";
 
 export default function SignIn() {
   const router = useRouter();
-  const [login, { isLoading }] = useLoginMutation();
-  const sessionEstablished = useSessionEstablished();
+  const dispatch = useAppDispatch();
+  const notice = useAppSelector((s) => s.auth.notice);
+  const [signIn, { isLoading }] = useSignInMutation();
+  const [resend] = useResendSignUpCodeMutation();
   const [formError, setFormError] = useState("");
 
   const { control, handleSubmit } = useForm<SignInForm>({
@@ -33,140 +30,66 @@ export default function SignIn() {
 
   async function onSubmit(values: SignInForm) {
     setFormError("");
+    dispatch(noticeSet(null));
     try {
-      await login(values).unwrap();
-      sessionEstablished();
+      // Success needs no navigation: the auth listener flips the guards.
+      await signIn(values).unwrap();
     } catch (err) {
-      const error = err as ApiError;
-
-      // The server refuses login until the email is verified. Send them to the
-      // resend screen rather than leaving them at a dead end.
-      if (error.status === 403 && /verif/i.test(error.message)) {
-        router.push({
-          pathname: "/verify-email",
-          params: { email: values.email },
-        });
+      const error = err as AppError;
+      if (error.code === "email_not_confirmed") {
+        await resend({ email: values.email }).unwrap().catch(() => {});
+        router.push({ pathname: "/verify", params: { email: values.email } });
         return;
       }
-
-      // Login is rate-limited to 10/min per IP — and everyone behind one campus
-      // NAT shares that bucket, so this fires more often than you'd expect.
-      if (error.status === 429) {
-        setFormError("Too many attempts. Wait a minute and try again.");
-        return;
-      }
-
-      setFormError(
-        apiErrorMessage(err, "Could not sign in. Check your credentials."),
-      );
+      setFormError(error.message);
     }
   }
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-      className="flex-1 bg-background"
+    <AuthShell
+      title="Welcome back!"
+      subtitle="Sign in to your StudentSync account"
+      footer={
+        <Text className="text-sm text-muted-foreground">
+          Don&apos;t have an account?{" "}
+          <Link href="/sign-up" asChild>
+            <Text className="font-semibold text-primary">Sign up</Text>
+          </Link>
+        </Text>
+      }
     >
-      <ScrollView
-        contentContainerClassName="flex-grow justify-center p-4 md:p-6"
-        keyboardShouldPersistTaps="handled"
-      >
-        <Animated.View
-          entering={motion.up}
-          className="w-full max-w-md mx-auto bg-card p-6 sm:p-8 rounded-3xl shadow-lg border border-border/50"
-        >
-          <View className="mb-8 items-center justify-center">
-            <Animated.View entering={motion.zoom.delay(50)}>
-              <Image
-                source={require("../../../assets/images/StudentSync_icon.png")}
-                style={{ width: 100, height: 100 }}
-                resizeMode="contain"
-              />
-            </Animated.View>
-          </View>
-
-          <Animated.View entering={motion.down.delay(25)}>
-            <Text className="text-3xl font-bold text-foreground text-center">
-              Welcome back!
-            </Text>
-            <Text className="mb-8 mt-2 text-base text-muted-foreground text-center">
-              Sign in to your StudentSync account
-            </Text>
-          </Animated.View>
-
-          <View className="gap-5">
-            <Animated.View entering={motion.down.delay(50)}>
-              <FormField
-                control={control}
-                name="email"
-                label="Email"
-                placeholder="you@college.edu"
-                keyboardType="email-address"
-                autoCapitalize="none"
-                autoComplete="email"
-                autoCorrect={false}
-              />
-            </Animated.View>
-
-            <Animated.View entering={motion.down.delay(75)}>
-              <FormField
-                control={control}
-                name="password"
-                label="Password"
-                placeholder="Your password"
-                password
-                autoCapitalize="none"
-                autoComplete="current-password"
-              />
-            </Animated.View>
-
-            <Animated.View
-              entering={motion.down.delay(100)}
-              className="flex-row justify-end"
-            >
-              <Link href="/forgot-password" asChild>
-                <Text className="text-sm font-medium text-primary">
-                  Forgot password?
-                </Text>
-              </Link>
-            </Animated.View>
-
-            {formError ? (
-              <Animated.View
-                entering={motion.up}
-                className="rounded-lg bg-destructive/10 p-3"
-              >
-                <Text className="text-sm text-destructive text-center font-medium">
-                  {formError}
-                </Text>
-              </Animated.View>
-            ) : null}
-
-            <Animated.View entering={motion.down.delay(125)} className="mt-2">
-              <Button
-                label="Sign in"
-                onPress={handleSubmit(onSubmit)}
-                loading={isLoading}
-                size="lg"
-              />
-            </Animated.View>
-          </View>
-
-          <Animated.View
-            entering={motion.up.delay(175)}
-            className="mt-8 flex-row justify-center gap-1"
-          >
-            <Text className="text-sm text-muted-foreground">
-              Don&apos;t have an account?
-            </Text>
-            <Link href="/sign-up" asChild>
-              <Text className="text-sm font-semibold text-primary">
-                Sign up
-              </Text>
-            </Link>
-          </Animated.View>
-        </Animated.View>
-      </ScrollView>
-    </KeyboardAvoidingView>
+      {notice ? <FormNotice message={notice} /> : null}
+      <FormField
+        control={control}
+        name="email"
+        label="Email"
+        placeholder="you@college.edu"
+        keyboardType="email-address"
+        autoCapitalize="none"
+        autoComplete="email"
+        autoCorrect={false}
+      />
+      <FormField
+        control={control}
+        name="password"
+        label="Password"
+        placeholder="Your password"
+        password
+        autoCapitalize="none"
+        autoComplete="current-password"
+      />
+      <Link href="/forgot-password" asChild>
+        <Text className="self-end text-sm font-medium text-primary">
+          Forgot password?
+        </Text>
+      </Link>
+      <FormError message={formError} />
+      <Button
+        label="Sign in"
+        onPress={handleSubmit(onSubmit)}
+        loading={isLoading}
+        size="lg"
+      />
+    </AuthShell>
   );
 }

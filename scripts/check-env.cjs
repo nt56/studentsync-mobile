@@ -3,8 +3,10 @@ const fs = require("node:fs");
 const allowedPublicVariables = new Set([
   "EXPO_PUBLIC_SUPABASE_URL",
   "EXPO_PUBLIC_SUPABASE_KEY",
-  // Optional: the old web-backend client. Removed in Phase 1.
-  "EXPO_PUBLIC_API_URL",
+  // Optional: crash reporting and Google sign-in (plan 02).
+  "EXPO_PUBLIC_SENTRY_DSN",
+  "EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID",
+  "EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID",
   "EXPO_PUBLIC_PROJECT_ROOT",
 ]);
 
@@ -52,8 +54,8 @@ function validateEnvironment(env) {
       "Set EXPO_PUBLIC_SUPABASE_KEY to the publishable key (sb_publishable_...). Never use a secret or service_role key.",
     );
   }
-  if (env.EXPO_PUBLIC_API_URL) {
-    validateOrigin("EXPO_PUBLIC_API_URL", env.EXPO_PUBLIC_API_URL, env);
+  if (env.EXPO_PUBLIC_SENTRY_DSN && !env.EXPO_PUBLIC_SENTRY_DSN.startsWith("https://")) {
+    throw new Error("EXPO_PUBLIC_SENTRY_DSN must start with https://.");
   }
   return origin;
 }

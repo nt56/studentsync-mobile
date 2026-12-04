@@ -2,7 +2,7 @@ import { Input } from "@/components/ui/input";
 import { useDebounced } from "@/hooks/use-debounced";
 import { cn } from "@/lib/cn";
 import { useThemeColors } from "@/lib/colors";
-import { useGetCollegesQuery } from "@/store/api/misc-api";
+import { useSearchCollegesQuery } from "@/store/api/college-api";
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { useState } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
@@ -26,8 +26,8 @@ export function CollegePicker({
   const [query, setQuery] = useState("");
   const search = useDebounced(query, 350);
 
-  const { data, isFetching } = useGetCollegesQuery(
-    { search: search || undefined, limit: 20 },
+  const { data, isFetching } = useSearchCollegesQuery(
+    { search: search || undefined },
     { skip: !open },
   );
 

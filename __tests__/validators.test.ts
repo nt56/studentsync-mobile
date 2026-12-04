@@ -1,4 +1,9 @@
-import { changePasswordSchema, signUpSchema } from "@/lib/validators";
+import {
+  changePasswordSchema,
+  codeSchema,
+  resetPasswordSchema,
+  signUpSchema,
+} from "@/lib/validators";
 
 const valid = {
   firstName: "Ada",
@@ -141,6 +146,28 @@ describe("changePasswordSchema", () => {
         newPassword: "Newpass1word",
         confirmPassword: "Newpass1word",
       }).success,
+    ).toBe(true);
+  });
+});
+
+describe("code and reset schemas", () => {
+  it("accepts only a 6-digit code", () => {
+    expect(codeSchema.safeParse({ code: "123456" }).success).toBe(true);
+    for (const code of ["12345", "1234567", "12a456", ""]) {
+      expect(codeSchema.safeParse({ code }).success).toBe(false);
+    }
+  });
+
+  it("checks the code, password rules and confirmation on reset", () => {
+    const ok = { code: "123456", newPassword: "Passw0rdd", confirmPassword: "Passw0rdd" };
+    expect(resetPasswordSchema.safeParse(ok).success).toBe(true);
+    expect(resetPasswordSchema.safeParse({ ...ok, newPassword: "short" }).success).toBe(false);
+    expect(resetPasswordSchema.safeParse({ ...ok, confirmPassword: "Other1234" }).success).toBe(false);
+  });
+
+  it("accepts the database spelling of prefer_not_to_say", () => {
+    expect(
+      signUpSchema.safeParse({ ...valid, gender: "prefer_not_to_say" }).success,
     ).toBe(true);
   });
 });

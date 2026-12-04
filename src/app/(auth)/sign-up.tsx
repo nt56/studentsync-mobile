@@ -3,12 +3,9 @@ import { Button } from "@/components/ui/button";
 import { DateField } from "@/components/ui/date-field";
 import { FormField } from "@/components/ui/form-field";
 import { Select } from "@/components/ui/select";
-import { useSessionEstablished } from "@/hooks/use-auth";
-import { apiErrorMessage } from "@/lib/base-query";
-import { signUpSchema, type SignUpForm } from "@/lib/validators";
-import { useRegisterMutation } from "@/store/api/auth-api";
-import { GENDERS } from "@/types/auth";
-import type { ApiError } from "@/types/common";
+import type { AppError } from "@/lib/errors";
+import { GENDERS, signUpSchema, type SignUpForm } from "@/lib/validators";
+import { useSignUpMutation } from "@/store/api/auth-api";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Link, useRouter } from "expo-router";
 import { useState } from "react";
@@ -26,8 +23,7 @@ import { motion } from "@/lib/motion";
 
 export default function SignUp() {
   const router = useRouter();
-  const [register, { isLoading }] = useRegisterMutation();
-  const sessionEstablished = useSessionEstablished();
+  const [signUp, { isLoading }] = useSignUpMutation();
   const [formError, setFormError] = useState("");
   const [step, setStep] = useState(1);
 
@@ -64,38 +60,20 @@ export default function SignUp() {
   async function onSubmit(values: SignUpForm) {
     setFormError("");
     try {
-      const result = await register(values).unwrap();
-
-      if (result.requiresVerification) {
-        router.replace({
-          pathname: "/verify-email",
-          params: { email: values.email },
-        });
-        return;
-      }
-
-      sessionEstablished();
+      await signUp(values).unwrap();
+      // Same screen whether or not the email already had an account.
+      router.replace({
+        pathname: "/verify",
+        params: { email: values.email },
+      });
     } catch (err) {
-      const error = err as ApiError;
-
-      if (error.status === 429) {
-        setFormError(
-          "Too many sign-up attempts from this network. Try again in a few minutes.",
-        );
-        return;
-      }
-      if (error.status === 409) {
-        setFormError("An account with that email already exists.");
-        return;
-      }
-
-      setFormError(apiErrorMessage(err, "Could not create your account."));
+      setFormError((err as AppError).message);
     }
   }
 
   return (
     <KeyboardAvoidingView
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
       className="flex-1 bg-background"
     >
       <ScrollView
@@ -171,7 +149,7 @@ export default function SignUp() {
                   }) => (
                     <Select
                       label="Gender"
-                      options={GENDERS}
+                      options={[...GENDERS]}
                       value={value}
                       onChange={onChange}
                       error={error?.message}

@@ -1,4 +1,4 @@
-import type { EventStatus } from "@/types/event";
+export type EventStatus = "upcoming" | "closed" | "completed";
 
 interface EventSchedule {
   date: string | Date;

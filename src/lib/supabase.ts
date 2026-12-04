@@ -2,6 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createClient } from "@supabase/supabase-js";
 import { AppState } from "react-native";
 
+import { secureKv } from "@/lib/secure-kv";
 import type { Database } from "@/types/database";
 
 // Database types are generated from the local schema: `npm run db:types`.
@@ -10,14 +11,25 @@ export const supabase = createClient<Database>(
   process.env.EXPO_PUBLIC_SUPABASE_KEY!,
   {
     auth: {
-      // Unencrypted for now. Phase 1 moves the session to the encrypted database.
-      storage: AsyncStorage,
+      // Encrypted: see secure-kv.ts.
+      storage: secureKv,
+      // PKCE is what GitHub sign-in needs (plan 02). Typed email codes don't care.
+      flowType: "pkce",
       autoRefreshToken: true,
       persistSession: true,
       detectSessionInUrl: false,
     },
   },
 );
+
+// The old client kept its session unencrypted in AsyncStorage. Delete it
+// (not copy it): people sign in again once.
+void AsyncStorage.getAllKeys()
+  .then((keys) => {
+    const old = keys.filter((k) => /^sb-.*-auth-token/.test(k));
+    return old.length ? AsyncStorage.multiRemove(old) : undefined;
+  })
+  .catch(() => {});
 
 // React Native cannot tell supabase-js when the app is in the foreground, so
 // token refresh is paused and resumed here. Register this only once.

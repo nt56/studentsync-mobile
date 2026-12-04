@@ -1,4 +1,4 @@
-import { LIMITS } from "@/constants/api";
+import { LIMITS } from "@/lib/limits";
 import { z } from "zod";
 
 function phoneDigits(value: string): number {
@@ -10,7 +10,7 @@ function isValidPhone(value: string): boolean {
   return n >= 10 && n <= 15;
 }
 
-/** Server regex: /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)/, min 8, max 100. No symbol required. */
+/** Same rule as the database auth settings: min 8, lower, upper, digit. */
 const passwordField = z
   .string()
   .min(8, "At least 8 characters")
@@ -28,7 +28,13 @@ function isAtLeast16(value: string): boolean {
   return dob <= cutoff;
 }
 
-const genderField = z.enum(["male", "female", "other", "prefer-not-to-say"]);
+export const GENDERS = [
+  { label: "Male", value: "male" },
+  { label: "Female", value: "female" },
+  { label: "Other", value: "other" },
+  { label: "Prefer not to say", value: "prefer_not_to_say" },
+] as const;
+const genderField = z.enum(["male", "female", "other", "prefer_not_to_say"]);
 
 // ---------------------------------------------------------------- auth forms
 
@@ -77,6 +83,23 @@ export const forgotPasswordSchema = z.object({
 });
 export type ForgotPasswordForm = z.infer<typeof forgotPasswordSchema>;
 
+export const codeSchema = z.object({
+  code: z.string().regex(/^\d{6}$/, "Enter the 6-digit code"),
+});
+export type CodeForm = z.infer<typeof codeSchema>;
+
+export const resetPasswordSchema = z
+  .object({
+    code: z.string().regex(/^\d{6}$/, "Enter the 6-digit code"),
+    newPassword: passwordField,
+    confirmPassword: z.string().min(1, "Confirm your new password"),
+  })
+  .refine((d) => d.newPassword === d.confirmPassword, {
+    message: "Passwords do not match",
+    path: ["confirmPassword"],
+  });
+export type ResetPasswordForm = z.infer<typeof resetPasswordSchema>;
+
 export const changePasswordSchema = z
   .object({
     currentPassword: z.string().min(1, "Current password is required"),
@@ -123,17 +146,3 @@ export const editProfileSchema = z.object({
   collegeId: z.string(),
 });
 export type EditProfileForm = z.infer<typeof editProfileSchema>;
-
-// -------------------------------------------------------------- review form
-
-export const reviewSchema = z.object({
-  rating: z
-    .number()
-    .int()
-    .min(1, "Pick a rating")
-    .max(5, "Pick a rating between 1 and 5"),
-  comment: z
-    .string()
-    .max(LIMITS.REVIEW_COMMENT, `At most ${LIMITS.REVIEW_COMMENT} characters`),
-});
-export type ReviewForm = z.infer<typeof reviewSchema>;

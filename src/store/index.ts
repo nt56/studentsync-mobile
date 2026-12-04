@@ -3,15 +3,11 @@ import { setupListeners } from "@reduxjs/toolkit/query";
 import { AppState } from "react-native";
 import { baseApi } from "./api/base-api";
 import authReducer from "./slices/auth-slice";
-import bookmarkReducer from "./slices/bookmark-slice";
-import filterReducer from "./slices/filter-slice";
 
 export const store = configureStore({
   reducer: {
     [baseApi.reducerPath]: baseApi.reducer,
     auth: authReducer,
-    filters: filterReducer,
-    bookmarks: bookmarkReducer,
   },
   middleware: (getDefaultMiddleware) =>
     getDefaultMiddleware().concat(baseApi.middleware),
